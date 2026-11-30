@@ -784,18 +784,42 @@ snapshot.current = { provider: 'tokenrhythm', model: 'glm-5.3', reasoningEffort:
 view = collect(renderSeat())
 byClass(view, 'tsl-modelRow')[0].props.onClick()
 view = collect(renderSeat())
-const items = byClass(view, 'tsl-item')
-check('model pane lists every selectable model', items.length === 3, String(items.length))
 check('model pane groups by provider', byClass(view, 'tsl-group').length === 2, String(byClass(view, 'tsl-group').length))
-check('a reasoning model shows one ramp dot per level', byClass(view, 'tsl-rampDot').length === 5, String(byClass(view, 'tsl-rampDot').length))
+// Collapsed by default: the pane opens as a short list of route names, not every
+// model of every route.
+{
+  const rows = byClass(view, 'tsl-groupRow')
+  check('every provider is collapsed by default',
+    rows.length === 2 && rows.every((row) => row.props['aria-expanded'] === false),
+    rows.map((row) => row.props['aria-expanded']).join(','))
+  check('no model rows are rendered while collapsed', byClass(view, 'tsl-item').length === 0,
+    String(byClass(view, 'tsl-item').length))
+}
+
+// Open the first provider: only its models appear.
+byClass(view, 'tsl-groupRow')[0].props.onClick()
+view = collect(renderSeat())
+let items = byClass(view, 'tsl-item')
+check('clicking a provider reveals only its models', items.length === 2, String(items.length))
+check('the expanded provider is marked open',
+  byClass(view, 'tsl-groupRow')[0]?.props['aria-expanded'] === true)
+check('a reasoning model shows one ramp dot per level', byClass(view, 'tsl-rampDot').length === 4, String(byClass(view, 'tsl-rampDot').length))
 check('the ramp lists the level names in its tooltip', String(items[0]?.props?.title ?? '').includes('Off') && String(items[0]?.props?.title ?? '').includes('Max'), String(items[0]?.props?.title))
-check('a model with no levels shows no ramp dots', byClass(view, 'tsl-ramp').length === 2, String(byClass(view, 'tsl-ramp').length))
+check('a model with no levels shows no ramp dots', byClass(view, 'tsl-ramp').length === 1, String(byClass(view, 'tsl-ramp').length))
 check('a model with no levels shows a muted dash instead', byClass(view, 'tsl-rampNone').length === 1, String(byClass(view, 'tsl-rampNone').length))
 check('no element was passed a children array as its key', misArityLeaf(view).length === 0,
   misArityLeaf(view).map((n) => n.type).join(', ') || 'none')
 
+// Accordion: opening the second provider closes the first.
+byClass(view, 'tsl-groupRow')[1].props.onClick()
+view = collect(renderSeat())
+items = byClass(view, 'tsl-item')
+check('opening another provider collapses the previous one',
+  items.length === 1 && textOf(items[0]).includes('deepseek-v4-pro'),
+  `${items.length}: ${items.map((item) => textOf(item)).join('|')}`)
+
 calls.length = 0
-items[2].props.onClick()
+items[0].props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 0))
 check('picking a model selects that provider/model', calls.at(-1)?.provider === 'teds' && calls.at(-1)?.model === 'deepseek-v4-pro', JSON.stringify(calls.at(-1) ?? null))
 check('picking a model carries its default level', 'reasoningEffort' in (calls.at(-1) ?? {}) === false, JSON.stringify(calls.at(-1) ?? null))
@@ -1165,7 +1189,10 @@ check('an abdication of a different seat is ignored', (() => {
     byClass(view, 'tsl-canvas').length === 0 && firstCanvas.clears >= 1,
     `clears=${String(firstCanvas.clears)}`)
 
-  // Pick a model: the effort pane returns with a BRAND-NEW canvas.
+  // Pick a model: the effort pane returns with a BRAND-NEW canvas. Providers are
+  // collapsed by default, so open one first.
+  byClass(view, 'tsl-groupRow')[0].props.onClick()
+  view = collect(renderSeat())
   byClass(view, 'tsl-item')[0].props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 0))
   view = collect(renderSeat())
